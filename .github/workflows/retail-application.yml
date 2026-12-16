@@ -106,6 +106,9 @@ jobs:
     environment: ${{ inputs.environment }}
     strategy:
       fail-fast: false
+      # Docker-in-Docker builds are memory intensive. Limiting concurrency
+      # prevents ARC runner pods from being evicted under node pressure.
+      max-parallel: 2
       matrix: { component: [ui, catalog, cart, orders, checkout] }
     steps:
       - uses: actions/checkout@v6
