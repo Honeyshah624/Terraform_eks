@@ -28,8 +28,12 @@ jobs:
             terraform -chdir="$root" validate
           done
       - uses: terraform-linters/setup-tflint@v6
-        with: { tflint_version: v0.64.0 }
+        with:
+          tflint_version: v0.64.0
+          cache: true
       - name: TFLint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init
           tflint --recursive --minimum-failure-severity=error
