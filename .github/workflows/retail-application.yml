@@ -89,8 +89,6 @@ jobs:
         if: matrix.component == 'checkout'
         with:
           node-version: "24"
-          cache: yarn
-          cache-dependency-path: src/checkout/yarn.lock
       - name: Test upstream component
         working-directory: src/${{ matrix.component }}
         run: |
