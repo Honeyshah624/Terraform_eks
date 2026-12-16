@@ -26,10 +26,10 @@ This repository provisions a cost-conscious Amazon EKS Auto Mode environment at 
 
 ## Required GitHub configuration
 
-Create protected `dev` and `app-dev` Environments in this repository. Store the infrastructure user's access keys in `dev`, and the application user's access keys in `app-dev`:
+Create one protected `dev` Environment in this repository. Store both IAM users' access keys there with separate names:
 
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
+- `INFRA_AWS_ACCESS_KEY_ID`, `INFRA_AWS_SECRET_ACCESS_KEY`
+- `APP_AWS_ACCESS_KEY_ID`, `APP_AWS_SECRET_ACCESS_KEY`
 - `GH_APP_PRIVATE_KEY` (`dev` only)
 
 Set these variables in the infrastructure repository:
@@ -46,7 +46,7 @@ The detailed values and GitHub App permissions are in [setup-guide.md](docs/setu
 
 1. Review `config/dev.yaml`, especially region, AZs, CIDRs, Kubernetes/chart versions, repository, and names.
 2. Create two IAM users manually: one bootstrap/infrastructure user and one application user. Do not create their access keys with Terraform.
-3. Put each user's access keys in its corresponding GitHub Environment secrets.
+3. Put both users' access keys in the `dev` GitHub Environment using the prefixed secret names above.
 4. Run **Bootstrap Persistent Infrastructure** with `bootstrap_backend=true` once. Attach the output infrastructure/application policies to the respective users, then rotate the temporary bootstrap credential if one was used.
 5. Install the GitHub App on this infrastructure repository so ARC can register repository-scoped runners.
 6. Run **EKS Daily Lifecycle** manually with `create`. It resolves the official sample's configured branch to an immutable SHA, then executes the local ARC smoke and application workflows. Verify both complete, then run `destroy`.

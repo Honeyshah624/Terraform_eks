@@ -23,7 +23,7 @@ jobs:
   preflight:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    environment: app-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     outputs:
       registry: ${{ steps.identity.outputs.registry }}
       source_sha: ${{ steps.source.outputs.sha }}
@@ -46,8 +46,8 @@ jobs:
           echo "image_tag=sha-$sha" >> "$GITHUB_OUTPUT"
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.APP_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.APP_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       - id: identity
         name: Verify environment is accepting deployments
@@ -105,7 +105,7 @@ jobs:
     needs: [preflight, test]
     runs-on: ${{ vars.ARC_RUNNER_NAME }}
     timeout-minutes: 60
-    environment: app-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     strategy:
       fail-fast: false
       matrix: { component: [ui, catalog, cart, orders, checkout] }
@@ -117,8 +117,8 @@ jobs:
           persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.APP_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.APP_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: aws-actions/amazon-ecr-login@v2
       - name: Build and push immutable image
@@ -140,7 +140,7 @@ jobs:
     needs: [preflight, build-push]
     runs-on: ${{ vars.ARC_RUNNER_NAME }}
     timeout-minutes: 30
-    environment: app-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -149,8 +149,8 @@ jobs:
           persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.APP_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.APP_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Install pinned deployment tools
         env:

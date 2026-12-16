@@ -7,8 +7,8 @@ on:
       environment: { required: true, type: string }
       config_file: { required: true, type: string }
     secrets:
-      AWS_ACCESS_KEY_ID: { required: true }
-      AWS_SECRET_ACCESS_KEY: { required: true }
+      INFRA_AWS_ACCESS_KEY_ID: { required: true }
+      INFRA_AWS_SECRET_ACCESS_KEY: { required: true }
       GH_APP_PRIVATE_KEY: { required: false }
 
 permissions:
@@ -36,8 +36,8 @@ jobs:
         with: { version: v1.35.0 }
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.INFRA_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.INFRA_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.AWS_REGION }}
       - id: cluster
         name: Configure cluster access when present

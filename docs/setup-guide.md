@@ -17,10 +17,9 @@ Create and install a GitHub App on this infrastructure repository. Required repo
 
 ## 3. GitHub environments and values
 
-Create two protected environments in this repository:
+Create one protected environment in this repository:
 
-- `dev`: infrastructure IAM user credentials and `GH_APP_PRIVATE_KEY`. Require reviewers here if manual create/destroy approval is desired.
-- `app-dev`: dedicated application IAM user credentials. ARC test/build/deploy jobs use only this environment.
+- `dev`: infrastructure IAM user credentials, application IAM user credentials, and `GH_APP_PRIVATE_KEY`. Require reviewers here if manual create/destroy approval is desired.
 
 Infrastructure repository variables:
 
@@ -39,7 +38,7 @@ Infrastructure repository variables:
 | `APP_SOURCE_REPOSITORY` | `aws-containers/retail-store-sample-app` |
 | `APP_SOURCE_REF` | `main` |
 
-Both environments require `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`; use a separate IAM user for each. Only `dev` needs `GH_APP_PRIVATE_KEY`.
+The `dev` environment requires `INFRA_AWS_ACCESS_KEY_ID`, `INFRA_AWS_SECRET_ACCESS_KEY`, `APP_AWS_ACCESS_KEY_ID`, and `APP_AWS_SECRET_ACCESS_KEY`. Keep separate IAM users even though their secrets share one GitHub environment. It also requires `GH_APP_PRIVATE_KEY`.
 
 ## 4. Application integration
 

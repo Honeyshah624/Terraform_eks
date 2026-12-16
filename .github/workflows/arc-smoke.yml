@@ -14,7 +14,7 @@ jobs:
   arc-smoke:
     runs-on: ${{ vars.ARC_RUNNER_NAME }}
     timeout-minutes: 15
-    environment: app-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     steps:
       - name: Verify ephemeral ARC runner
         run: |
@@ -23,8 +23,8 @@ jobs:
           [[ "$RUNNER_ENVIRONMENT" == "self-hosted" ]]
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.APP_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.APP_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Install pinned AWS CLI
         env:

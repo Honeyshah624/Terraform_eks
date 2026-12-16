@@ -9,8 +9,8 @@ on:
       config_file: { required: true, type: string }
       runner_public_cidr: { required: false, type: string, default: "" }
     secrets:
-      AWS_ACCESS_KEY_ID: { required: true }
-      AWS_SECRET_ACCESS_KEY: { required: true }
+      INFRA_AWS_ACCESS_KEY_ID: { required: true }
+      INFRA_AWS_SECRET_ACCESS_KEY: { required: true }
 
 permissions:
   contents: read
@@ -36,8 +36,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.INFRA_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.INFRA_AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: Validate AWS identity
