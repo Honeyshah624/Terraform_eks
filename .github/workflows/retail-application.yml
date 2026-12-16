@@ -188,6 +188,18 @@ jobs:
           set -euo pipefail
           aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION"
           helm dependency build src/app/chart
+          diagnose_rollout() {
+            echo "::group::Helm status"
+            helm status retail-store -n "$APP_NAMESPACE" || true
+            echo "::endgroup::"
+            echo "::group::Kubernetes workloads"
+            kubectl -n "$APP_NAMESPACE" get pods,deployments,statefulsets,services -o wide || true
+            echo "::endgroup::"
+            echo "::group::Recent Kubernetes events"
+            kubectl -n "$APP_NAMESPACE" get events --sort-by=.lastTimestamp | tail -n 100 || true
+            echo "::endgroup::"
+          }
+          trap diagnose_rollout ERR
           helm upgrade --install retail-store src/app/chart -n "$APP_NAMESPACE" \
             --set-string cart.image.repository="$REGISTRY/$PROJECT_NAME-cart" --set-string cart.image.tag="$IMAGE_TAG" \
             --set-string catalog.image.repository="$REGISTRY/$PROJECT_NAME-catalog" --set-string catalog.image.tag="$IMAGE_TAG" \
@@ -196,7 +208,8 @@ jobs:
             --set-string ui.image.repository="$REGISTRY/$PROJECT_NAME-ui" --set-string ui.image.tag="$IMAGE_TAG" \
             --set ui.service.type=LoadBalancer --set-string ui.service.loadBalancerClass=eks.amazonaws.com/nlb \
             --set-string ui.service.annotations."service\.beta\.kubernetes\.io/aws-load-balancer-scheme"=internet-facing \
-            --wait --timeout 15m
+            --wait --timeout 30m
+          trap - ERR
       - name: Validate rollout and smoke test
         run: |
           set -euo pipefail
