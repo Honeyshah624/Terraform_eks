@@ -1,0 +1,18 @@
+# Non-secret baseline. install-arc.sh supplies repository, scale-set name,
+# GitHub App secret reference, scaling, and resources from config/<env>.yaml.
+containerMode:
+  type: dind
+template:
+  spec:
+    serviceAccountName: default
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.338.1
+        command: ["/home/runner/run.sh"]
+        env:
+          - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
+            value: "false"
+        resources:
+          requests: { cpu: 500m, memory: 1Gi }
+          limits: { cpu: "2", memory: 4Gi }
+

@@ -1,0 +1,63 @@
+name: Reusable ARC Lifecycle
+
+on:
+  workflow_call:
+    inputs:
+      operation: { required: true, type: string }
+      environment: { required: true, type: string }
+      config_file: { required: true, type: string }
+    secrets:
+      AWS_ACCESS_KEY_ID: { required: true }
+      AWS_SECRET_ACCESS_KEY: { required: true }
+      GH_APP_PRIVATE_KEY: { required: false }
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  arc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: ${{ inputs.environment }}
+    env:
+      GH_APP_ID: ${{ vars.GH_APP_ID }}
+      GH_APP_INSTALLATION_ID: ${{ vars.GH_APP_INSTALLATION_ID }}
+      GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}
+      ARC_GITHUB_CONFIG_URL: https://github.com/${{ github.repository }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: mikefarah/yq@v4.54.3
+      - uses: azure/setup-helm@v4.3.1
+        with: { version: v3.19.0 }
+      - uses: azure/setup-kubectl@v4
+        with: { version: v1.35.0 }
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: cluster
+        name: Configure cluster access when present
+        shell: bash
+        run: |
+          cluster="$(yq -r '.eks.cluster_name' '${{ inputs.config_file }}')"
+          if aws eks describe-cluster --name "$cluster" >/dev/null 2>&1; then
+            aws eks update-kubeconfig --name "$cluster" --region "${{ vars.AWS_REGION }}"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            [[ "${{ inputs.operation }}" == uninstall ]] || { echo "Cluster not found" >&2; exit 1; }
+          fi
+      - name: Install and validate ARC
+        if: inputs.operation == 'install' && steps.cluster.outputs.exists == 'true'
+        run: scripts/install-arc.sh "${{ inputs.config_file }}" && scripts/validate-arc.sh "${{ inputs.config_file }}"
+      - name: Drain, clean workloads, and uninstall ARC
+        if: inputs.operation == 'uninstall' && steps.cluster.outputs.exists == 'true'
+        run: |
+          scripts/drain-runners.sh "${{ inputs.config_file }}"
+          scripts/cleanup-workloads.sh "${{ inputs.config_file }}"
+          scripts/uninstall-arc.sh "${{ inputs.config_file }}"
+

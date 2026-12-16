@@ -1,0 +1,86 @@
+name: Reusable Terraform
+
+on:
+  workflow_call:
+    inputs:
+      operation: { required: true, type: string }
+      environment: { required: true, type: string }
+      root: { required: true, type: string }
+      config_file: { required: true, type: string }
+      runner_public_cidr: { required: false, type: string, default: "" }
+    secrets:
+      AWS_ACCESS_KEY_ID: { required: true }
+      AWS_SECRET_ACCESS_KEY: { required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: ${{ inputs.environment }}
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      RUNNER_PUBLIC_CIDR: ${{ inputs.runner_public_cidr }}
+      APP_AWS_PRINCIPAL_ARN: ${{ vars.APP_AWS_PRINCIPAL_ARN }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: mikefarah/yq@v4.54.3
+      - uses: hashicorp/setup-terraform@v4
+        with: { terraform_version: 1.14.3, terraform_wrapper: false }
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Validate AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(aws sts get-caller-identity --query Account --output text)"
+          [[ "$actual" == "$AWS_ACCOUNT_ID" ]] || { echo "AWS account mismatch" >&2; exit 1; }
+          echo "INFRA_AWS_PRINCIPAL_ARN=$(aws sts get-caller-identity --query Arn --output text)" >> "$GITHUB_ENV"
+      - name: Validate configuration
+        run: scripts/validate-config.sh "${{ inputs.config_file }}"
+      - name: Generate backend and variables
+        shell: bash
+        run: |
+          set -euo pipefail
+          root_dir="terraform/environments/${{ inputs.environment }}/${{ inputs.root }}"
+          state_key="$(yq -r '.terraform.${{ inputs.root }}_state_key' '${{ inputs.config_file }}')"
+          printf 'bucket=%s\nkey=%s\nregion=%s\nencrypt=true\nuse_lockfile=true\n' "$TF_STATE_BUCKET" "$state_key" "$AWS_REGION" > "$RUNNER_TEMP/backend.hcl"
+          scripts/generate-tfvars.sh "${{ inputs.config_file }}" "${{ inputs.root }}" "$RUNNER_TEMP/terraform.tfvars.json"
+          terraform -chdir="$root_dir" init -backend-config="$RUNNER_TEMP/backend.hcl" -lock-timeout=10m
+          terraform -chdir="$root_dir" validate
+      - name: Terraform plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          root_dir="terraform/environments/${{ inputs.environment }}/${{ inputs.root }}"
+          if [[ "${{ inputs.operation }}" == "destroy" ]]; then
+            terraform -chdir="$root_dir" plan -destroy -lock-timeout=10m -var-file="$RUNNER_TEMP/terraform.tfvars.json" -out="$RUNNER_TEMP/plan.tfplan"
+          elif [[ "${{ inputs.operation }}" == "apply" ]]; then
+            terraform -chdir="$root_dir" plan -lock-timeout=10m -var-file="$RUNNER_TEMP/terraform.tfvars.json" -out="$RUNNER_TEMP/plan.tfplan"
+          else
+            echo "Unsupported operation" >&2; exit 2
+          fi
+      - name: Apply reviewed plan
+        run: terraform -chdir="terraform/environments/${{ inputs.environment }}/${{ inputs.root }}" apply -auto-approve -lock-timeout=10m "$RUNNER_TEMP/plan.tfplan"
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Terraform ${{ inputs.operation }}"
+            echo "- Environment: ${{ inputs.environment }}"
+            echo "- Root: ${{ inputs.root }}"
+            echo "- Result: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+

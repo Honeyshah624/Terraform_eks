@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
+command -v yq >/dev/null || fail "yq v4 is required"
+grep -Fq '30 2 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday create cron missing"
+grep -Fq '30 15 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday destroy cron missing"
+grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
+grep -Fq 'use_lockfile=true' .github/workflows/reusable-terraform.yml || fail "native S3 lockfile missing"
+grep -Fq 'bootstrap_self_managed_addons = false' terraform/modules/eks/main.tf || fail "EKS Auto Mode addon setting missing"
+grep -Fq 'compute_config' terraform/modules/eks/main.tf || fail "Auto Mode compute missing"
+grep -Fq 'block_storage' terraform/modules/eks/main.tf || fail "Auto Mode storage missing"
+grep -Fq 'elastic_load_balancing' terraform/modules/eks/main.tf || fail "Auto Mode load balancing missing"
+grep -Fq 'min_runners: 0' config/dev.yaml || fail "zero-idle ARC setting missing"
+grep -Fq 'repository: aws-containers/retail-store-sample-app' config/dev.yaml || fail "official AWS sample source missing"
+# GitHub expression must be matched literally.
+# shellcheck disable=SC2016
+grep -Fq 'runs-on: ${{ vars.ARC_RUNNER_NAME }}' .github/workflows/retail-application.yml || fail "application is not assigned to ARC"
+# GitHub expression must be matched literally.
+# shellcheck disable=SC2016
+grep -Fq 'repository: ${{ inputs.source_repository }}' .github/workflows/retail-application.yml || fail "upstream application checkout missing"
+
+if rg -n 'id-token:|role-to-assume:|aws_iam_openid_connect_provider' . --glob '!tests/integration/static-acceptance.sh'; then
+  fail "OIDC configuration is forbidden"
+fi
+if rg -n 'AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|BEGIN (RSA )?PRIVATE KEY' . --glob '!docs/**'; then
+  fail "credential-like material found"
+fi
+
+acceptance_tmp="$(mktemp -d)"
+trap 'rm -rf "$acceptance_tmp"' EXIT
+AWS_ACCOUNT_ID=123456789012 TF_STATE_BUCKET=acceptance-state-bucket \
+  scripts/generate-tfvars.sh config/dev.yaml persistent "$acceptance_tmp/persistent.json"
+AWS_ACCOUNT_ID=123456789012 TF_STATE_BUCKET=acceptance-state-bucket \
+  INFRA_AWS_PRINCIPAL_ARN=arn:aws:iam::123456789012:user/infra \
+  APP_AWS_PRINCIPAL_ARN=arn:aws:iam::123456789012:user/app \
+  RUNNER_PUBLIC_CIDR=203.0.113.10/32 \
+  scripts/generate-tfvars.sh config/dev.yaml ephemeral "$acceptance_tmp/ephemeral.json"
+jq -e '.cluster_public_access_cidrs == ["203.0.113.10/32"] and .eks_access_entries.application.namespaces == ["retail-store"]' \
+  "$acceptance_tmp/ephemeral.json" >/dev/null || fail "generated ephemeral variables are invalid"
+
+bash -n scripts/*.sh
+terraform fmt -check -recursive
+echo "Static acceptance checks passed"
+

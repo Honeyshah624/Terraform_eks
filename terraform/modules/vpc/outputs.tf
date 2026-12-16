@@ -1,0 +1,15 @@
+output "vpc_id" {
+  value = aws_vpc.this.id
+}
+output "public_subnet_ids" {
+  value = [for az in var.availability_zones : aws_subnet.public[az].id]
+}
+output "private_subnet_ids" {
+  value = [for az in var.availability_zones : aws_subnet.private[az].id]
+}
+output "nat_gateway_ids" {
+  value = [for v in aws_nat_gateway.this : v.id]
+}
+output "nat_eip_allocation_ids" {
+  value = [for v in aws_eip.nat : v.allocation_id]
+}

@@ -1,0 +1,14 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.pem
+.env
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+crash.log
+backend.hcl
+rendered-values.yaml
+
