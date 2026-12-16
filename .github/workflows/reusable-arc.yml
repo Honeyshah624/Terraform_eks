@@ -43,8 +43,18 @@ jobs:
         name: Configure cluster access when present
         shell: bash
         run: |
+          set -euo pipefail
           cluster="$(yq -r '.eks.cluster_name' '${{ inputs.config_file }}')"
           if aws eks describe-cluster --name "$cluster" >/dev/null 2>&1; then
+            runner_ip="$(curl --fail --silent --show-error --max-time 15 https://checkip.amazonaws.com | tr -d '[:space:]')"
+            [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
+            runner_cidr="$runner_ip/32"
+            current_cidrs="$(aws eks describe-cluster --name "$cluster" --query 'join(`,`, cluster.resourcesVpcConfig.publicAccessCidrs)' --output text)"
+            if [[ "$current_cidrs" != "$runner_cidr" ]]; then
+              aws eks update-cluster-config --name "$cluster" \
+                --resources-vpc-config "endpointPublicAccess=true,publicAccessCidrs=$runner_cidr" >/dev/null
+              aws eks wait cluster-active --name "$cluster"
+            fi
             aws eks update-kubeconfig --name "$cluster" --region "${{ vars.AWS_REGION }}"
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
