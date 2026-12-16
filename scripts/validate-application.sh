@@ -11,6 +11,6 @@ for _ in $(seq 1 60); do
   sleep 10
 done
 [[ -n "$endpoint" ]] || { echo "UI load balancer endpoint was not assigned" >&2; exit 1; }
-curl --fail --show-error --silent --retry 12 --retry-delay 10 --retry-all-errors "http://$endpoint/" >/dev/null
+curl --fail --show-error --silent --retry 30 --retry-delay 10 --retry-all-errors "http://$endpoint/" >/dev/null
 echo "APPLICATION_URL=http://$endpoint"
 

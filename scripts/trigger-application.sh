@@ -29,7 +29,9 @@ done
 [[ -n "$run_id" ]] || { echo "Could not locate dispatched $workflow run" >&2; exit 1; }
 echo "Monitoring https://github.com/$repository/actions/runs/$run_id"
 
-for _ in $(seq 1 180); do
+# Allow long first-time Auto Mode application rollouts while keeping the
+# lifecycle workflow synchronously tied to the dispatched child workflow.
+for _ in $(seq 1 540); do
   result="$(curl --fail --silent -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
     "https://api.github.com/repos/$repository/actions/runs/$run_id" | jq -r '[.status,.conclusion // ""] | @tsv')"
   status="${result%%$'\t'*}"; conclusion="${result#*$'\t'}"
