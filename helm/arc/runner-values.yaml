@@ -3,6 +3,11 @@
 containerMode:
   type: dind
 template:
+  metadata:
+    annotations:
+      # ARC jobs cannot resume after an Auto Mode consolidation eviction.
+      # The pod is ephemeral, so protection ends as soon as the job exits.
+      karpenter.sh/do-not-disrupt: "true"
   spec:
     serviceAccountName: default
     containers:
