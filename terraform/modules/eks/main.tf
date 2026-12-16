@@ -50,6 +50,11 @@ resource "aws_eks_cluster" "this" {
   tags = var.tags
 
   lifecycle {
+    # The ARC lifecycle workflow rotates this allowlist to the current
+    # GitHub-hosted runner /32 before using kubectl. Terraform sets the
+    # initial value at creation but must not fight those runtime rotations.
+    ignore_changes = [vpc_config[0].public_access_cidrs]
+
     precondition {
       condition     = var.endpoint_public_access || var.endpoint_private_access
       error_message = "At least one EKS endpoint access mode must be enabled."

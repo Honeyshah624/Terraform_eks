@@ -46,6 +46,7 @@ jobs:
           set -euo pipefail
           cluster="$(yq -r '.eks.cluster_name' '${{ inputs.config_file }}')"
           if aws eks describe-cluster --name "$cluster" >/dev/null 2>&1; then
+            scripts/wait-eks-updates.sh "$cluster" 900
             runner_ip="$(curl --fail --silent --show-error --max-time 15 https://checkip.amazonaws.com | tr -d '[:space:]')"
             [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
             runner_cidr="$runner_ip/32"
@@ -53,7 +54,7 @@ jobs:
             if [[ "$current_cidrs" != "$runner_cidr" ]]; then
               aws eks update-cluster-config --name "$cluster" \
                 --resources-vpc-config "endpointPublicAccess=true,publicAccessCidrs=$runner_cidr" >/dev/null
-              aws eks wait cluster-active --name "$cluster"
+              scripts/wait-eks-updates.sh "$cluster" 900
             fi
             aws eks update-kubeconfig --name "$cluster" --region "${{ vars.AWS_REGION }}"
             echo "exists=true" >> "$GITHUB_OUTPUT"
