@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           root_dir="terraform/environments/${{ inputs.environment }}/${{ inputs.root }}"
           state_key="$(yq -r '.terraform.${{ inputs.root }}_state_key' '${{ inputs.config_file }}')"
-          printf 'bucket=%s\nkey=%s\nregion=%s\nencrypt=true\nuse_lockfile=true\n' "$TF_STATE_BUCKET" "$state_key" "$AWS_REGION" > "$RUNNER_TEMP/backend.hcl"
+          printf 'bucket="%s"\nkey="%s"\nregion="%s"\nencrypt=true\nuse_lockfile=true\n' "$TF_STATE_BUCKET" "$state_key" "$AWS_REGION" > "$RUNNER_TEMP/backend.hcl"
           scripts/generate-tfvars.sh "${{ inputs.config_file }}" "${{ inputs.root }}" "$RUNNER_TEMP/terraform.tfvars.json"
           terraform -chdir="$root_dir" init -backend-config="$RUNNER_TEMP/backend.hcl" -lock-timeout=10m
           terraform -chdir="$root_dir" validate
