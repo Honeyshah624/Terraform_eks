@@ -29,7 +29,7 @@ The application workflow has a small GitHub-hosted preflight. It permits only th
 
 ## Coordination
 
-GitHub concurrency serializes same-repository lifecycle and application runs. A DynamoDB conditional `PutItem` creates an atomic lifecycle lease with a three-hour TTL. SSM exposes `OFFLINE`, `PROVISIONING`, `ARC_READY`, `DEPLOYING`, `ONLINE`, `DESTROYING`, or `FAILED`; it is not treated as a lock. The application preflight only accepts `ARC_READY` and `ONLINE`. Destruction writes `DESTROYING` before draining runners, so new deployments fail before acquiring ARC capacity.
+GitHub concurrency serializes same-repository lifecycle and application runs. A DynamoDB conditional `PutItem` creates an atomic lifecycle lease with a three-hour TTL. SSM exposes `OFFLINE`, `PROVISIONING`, `ARC_READY`, `DEPLOYING`, `ONLINE`, `DESTROYING`, or `FAILED`; it is not treated as a lock. The application preflight accepts `ARC_READY`, `DEPLOYING`, and `ONLINE`. Destruction writes `DESTROYING` before draining runners, so new deployments fail before acquiring ARC capacity.
 
 ## Design decisions
 
