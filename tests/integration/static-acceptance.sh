@@ -6,6 +6,7 @@ command -v yq >/dev/null || fail "yq v4 is required"
 grep -Fq '30 2 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday create cron missing"
 grep -Fq '30 15 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday destroy cron missing"
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
+grep -Fq 'previous destroy is not confirmed' .github/workflows/eks-lifecycle.yml || fail "scheduled create destroy prerequisite missing"
 grep -Fq 'use_lockfile=true' .github/workflows/reusable-terraform.yml || fail "native S3 lockfile missing"
 grep -Fq 'bootstrap_self_managed_addons = false' terraform/modules/eks/main.tf || fail "EKS Auto Mode addon setting missing"
 grep -Fq 'compute_config' terraform/modules/eks/main.tf || fail "Auto Mode compute missing"
@@ -38,6 +39,15 @@ AWS_ACCOUNT_ID=123456789012 TF_STATE_BUCKET=acceptance-state-bucket \
   scripts/generate-tfvars.sh config/dev.yaml ephemeral "$acceptance_tmp/ephemeral.json"
 jq -e '.cluster_public_access_cidrs == ["203.0.113.10/32"] and .eks_access_entries.application.namespaces == ["retail-store"]' \
   "$acceptance_tmp/ephemeral.json" >/dev/null || fail "generated ephemeral variables are invalid"
+
+for time in 2030 2359 0000 0413 0729; do
+  scripts/validate-lifecycle-window.sh destroy "$time" || fail "destroy window rejected $time IST"
+done
+for time in 0730 0800 1000; do
+  scripts/validate-lifecycle-window.sh create "$time" || fail "create window rejected $time IST"
+done
+if scripts/validate-lifecycle-window.sh destroy 0730 >/dev/null 2>&1; then fail "destroy overlaps create window"; fi
+if scripts/validate-lifecycle-window.sh create 0729 >/dev/null 2>&1; then fail "create overlaps destroy window"; fi
 
 bash -n scripts/*.sh
 terraform fmt -check -recursive

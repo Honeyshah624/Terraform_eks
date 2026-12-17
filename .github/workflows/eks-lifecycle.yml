@@ -61,13 +61,7 @@ jobs:
               '30 15 * * 1-5') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
-            day="$(TZ=Asia/Kolkata date +%u)"; time="$(TZ=Asia/Kolkata date +%H%M)"
-            (( day <= 5 )) || { echo "Scheduled lifecycle is disabled on weekends" >&2; exit 1; }
-            if [[ "$operation" == create ]]; then
-              (( 10#$time >= 730 && 10#$time <= 1000 )) || { echo "Delayed create rejected outside 07:30-10:00 IST" >&2; exit 1; }
-            else
-              (( 10#$time >= 2030 && 10#$time <= 2359 )) || { echo "Delayed destroy rejected outside 20:30-23:59 IST" >&2; exit 1; }
-            fi
+            scripts/validate-lifecycle-window.sh "$operation"
           else
             operation="$MANUAL_ACTION"
           fi
@@ -78,9 +72,16 @@ jobs:
           [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
           owner="github-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           project="$(yq -r '.project_name' "$config_file")"
+          state_parameter="/$project-$environment/lifecycle/state"
+          if [[ "$EVENT_NAME" == "schedule" && "$operation" == "create" ]]; then
+            previous_state="$(aws ssm get-parameter --name "$state_parameter" --query 'Parameter.Value' --output text 2>/dev/null || true)"
+            [[ "$previous_state" == OFFLINE ]] || {
+              echo "Scheduled create blocked: previous destroy is not confirmed (lifecycle state: ${previous_state:-MISSING})" >&2
+              exit 1
+            }
+          fi
           scripts/lifecycle-lock.sh acquire "$environment" "$project-$environment-lifecycle-lock" "$owner" 10800
           lock_acquired=true
-          state_parameter="/$project-$environment/lifecycle/state"
           if [[ "$operation" == create ]]; then
             scripts/set-lifecycle-state.sh "$state_parameter" PROVISIONING
           else
