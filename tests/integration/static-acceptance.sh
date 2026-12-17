@@ -37,7 +37,14 @@ AWS_ACCOUNT_ID=123456789012 TF_STATE_BUCKET=acceptance-state-bucket \
   APP_AWS_PRINCIPAL_ARN=arn:aws:iam::123456789012:user/app \
   RUNNER_PUBLIC_CIDR=203.0.113.10/32 \
   scripts/generate-tfvars.sh config/dev.yaml ephemeral "$acceptance_tmp/ephemeral.json"
-jq -e '.cluster_public_access_cidrs == ["203.0.113.10/32"] and .eks_access_entries.application.namespaces == ["retail-store"]' \
+jq -e '
+  (.cluster_public_access_cidrs | length) == 4 and
+  (.cluster_public_access_cidrs | index("182.76.141.104/29")) != null and
+  (.cluster_public_access_cidrs | index("115.112.142.32/29")) != null and
+  (.cluster_public_access_cidrs | index("14.97.73.248/29")) != null and
+  (.cluster_public_access_cidrs | index("203.0.113.10/32")) != null and
+  .eks_access_entries.application.namespaces == ["retail-store"]
+' \
   "$acceptance_tmp/ephemeral.json" >/dev/null || fail "generated ephemeral variables are invalid"
 
 for time in 2030 2359 0000 0413 0729; do

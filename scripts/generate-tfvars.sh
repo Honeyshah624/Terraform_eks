@@ -21,8 +21,14 @@ case "$root" in
       app_entry="$(jq -n --arg arn "$APP_AWS_PRINCIPAL_ARN" --arg ns "$(yq -r '.application.namespace' "$config_file")" '{application:{principal_arn:$arn,policy_arn:"arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminPolicy",scope_type:"namespace",namespaces:[$ns]}}')"
     fi
     access_entries="$(jq -n --arg arn "$INFRA_AWS_PRINCIPAL_ARN" --argjson app "$app_entry" '{infrastructure:{principal_arn:$arn}} + $app')"
-    public_cidrs="$(yq -o=json '.eks.public_access_cidrs' "$config_file")"
-    [[ "$(jq length <<<"$public_cidrs")" -gt 0 ]] || public_cidrs="[\"${RUNNER_PUBLIC_CIDR:?RUNNER_PUBLIC_CIDR is required when no CIDRs are configured}\"]"
+    public_cidrs="$(yq -o=json '.eks.public_access_cidrs // []' "$config_file")"
+    if [[ "$(yq -r '.eks.endpoint_public_access' "$config_file")" == "true" ]]; then
+      runner_cidr="${RUNNER_PUBLIC_CIDR:?RUNNER_PUBLIC_CIDR is required when public endpoint access is enabled}"
+      # Keep permanent configured CIDRs and add the current GitHub-hosted
+      # runner. `unique` also prevents duplicate entries.
+      public_cidrs="$(jq -cn --argjson configured "$public_cidrs" --arg runner "$runner_cidr" \
+        '$configured + [$runner] | unique')"
+    fi
     ephemeral="$(yq -o=json '{
       "cluster_name":.eks.cluster_name,"kubernetes_version":.eks.kubernetes_version,
       "create_vpc":.network.create_vpc,"network_persistent":.network.persistent,"existing_vpc_id":.network.existing_vpc_id,

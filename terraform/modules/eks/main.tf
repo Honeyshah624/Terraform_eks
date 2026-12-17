@@ -50,9 +50,9 @@ resource "aws_eks_cluster" "this" {
   tags = var.tags
 
   lifecycle {
-    # The ARC lifecycle workflow rotates this allowlist to the current
-    # GitHub-hosted runner /32 before using kubectl. Terraform sets the
-    # initial value at creation but must not fight those runtime rotations.
+    # The ARC lifecycle workflow preserves configured permanent CIDRs and
+    # adds the current GitHub-hosted runner /32 before using kubectl.
+    # Terraform must not fight that runtime runner entry.
     ignore_changes = [vpc_config[0].public_access_cidrs]
 
     precondition {

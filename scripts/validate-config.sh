@@ -23,6 +23,13 @@ done
 [[ "$(yq -r '.arc.max_runners' "$config_file")" =~ ^[1-9][0-9]*$ ]] || { echo "arc.max_runners must be positive" >&2; exit 1; }
 (( $(yq -r '.arc.min_runners' "$config_file") <= $(yq -r '.arc.max_runners' "$config_file") )) || { echo "min_runners must not exceed max_runners" >&2; exit 1; }
 
+while IFS= read -r cidr; do
+  [[ "$cidr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$ ]] || {
+    echo "Invalid IPv4 CIDR in eks.public_access_cidrs: $cidr" >&2
+    exit 1
+  }
+done < <(yq -r '.eks.public_access_cidrs[]?' "$config_file")
+
 if [[ "$(yq -r '.network.create_vpc' "$config_file")" == "true" ]]; then
   az_count="$(yq -r '.network.availability_zones | length' "$config_file")"
   [[ "$az_count" -ge 2 ]] || { echo "At least two availability zones are required" >&2; exit 1; }

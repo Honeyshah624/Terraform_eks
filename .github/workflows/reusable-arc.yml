@@ -50,11 +50,15 @@ jobs:
             runner_ip="$(curl --fail --silent --show-error --max-time 15 https://checkip.amazonaws.com | tr -d '[:space:]')"
             [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
             runner_cidr="$runner_ip/32"
-            # shellcheck disable=SC2016 # AWS CLI JMESPath uses literal backticks.
-            current_cidrs="$(aws eks describe-cluster --name "$cluster" --query 'join(`,`, cluster.resourcesVpcConfig.publicAccessCidrs)' --output text)"
-            if [[ "$current_cidrs" != "$runner_cidr" ]]; then
+            configured_cidrs="$(yq -o=json '.eks.public_access_cidrs // []' '${{ inputs.config_file }}')"
+            desired_cidrs_json="$(jq -cn --argjson configured "$configured_cidrs" --arg runner "$runner_cidr" \
+              '$configured + [$runner] | unique')"
+            desired_cidrs="$(jq -r 'join(",")' <<<"$desired_cidrs_json")"
+            current_cidrs_json="$(aws eks describe-cluster --name "$cluster" \
+              --query 'cluster.resourcesVpcConfig.publicAccessCidrs' --output json)"
+            if [[ "$(jq -c 'sort' <<<"$current_cidrs_json")" != "$(jq -c 'sort' <<<"$desired_cidrs_json")" ]]; then
               aws eks update-cluster-config --name "$cluster" \
-                --resources-vpc-config "endpointPublicAccess=true,publicAccessCidrs=$runner_cidr" >/dev/null
+                --resources-vpc-config "endpointPublicAccess=true,publicAccessCidrs=$desired_cidrs" >/dev/null
               scripts/wait-eks-updates.sh "$cluster" 900
             fi
             aws eks update-kubeconfig --name "$cluster" --region "${{ vars.AWS_REGION }}"
