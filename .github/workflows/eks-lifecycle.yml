@@ -2,8 +2,7 @@ name: EKS Daily Lifecycle
 
 on:
   schedule:
-    - cron: "30 2 * * 1-5"
-    - cron: "30 15 * * 1-5"
+    - cron: "15 13 * * 1-5"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
