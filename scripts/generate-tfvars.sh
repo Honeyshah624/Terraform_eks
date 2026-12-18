@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Convert config/<environment>.yaml into the JSON variables consumed by
+# the persistent or ephemeral Terraform root.
+# Called by: .github/workflows/reusable-terraform.yml and static acceptance tests.
+# Persistent mode supplies ECR/lifecycle/network inputs; ephemeral mode supplies
+# EKS, VPC, endpoint CIDRs, access entries, and the current runner public CIDR.
 set -euo pipefail
 config_file="${1:?config required}"
 root="${2:?persistent or ephemeral required}"

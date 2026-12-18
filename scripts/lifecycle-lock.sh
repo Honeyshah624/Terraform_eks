@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Purpose: Provide an AWS-side atomic lock so create and destroy operations cannot
+# modify the same environment concurrently.
+# Called by: .github/workflows/eks-lifecycle.yml in guard, error cleanup, and
+# finalize stages.
+# Acquire conditionally writes a DynamoDB item with expiry; release deletes it
+# only when the stored owner matches the current workflow run.
 set -euo pipefail
 action="${1:?usage: lifecycle-lock.sh acquire|release ENVIRONMENT TABLE OWNER [TTL_SECONDS]}"
 environment="${2:?environment required}"

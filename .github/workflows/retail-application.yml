@@ -1,3 +1,8 @@
+# Purpose: Test, build, publish, deploy, and smoke-test the trusted AWS Retail
+# Store sample application using ephemeral ARC runner pods in EKS.
+# Trigger: Dispatched and monitored by scripts/trigger-application.sh.
+# Flow: GitHub-hosted preflight -> component tests on ARC -> Docker build/push to
+# ECR on ARC -> Helm deployment to EKS -> NLB endpoint smoke test.
 name: AWS Retail Store ARC CI/CD
 
 on:

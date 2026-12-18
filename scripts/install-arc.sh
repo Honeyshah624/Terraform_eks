@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Purpose: Install GitHub Actions Runner Controller (ARC) and its ephemeral runner
+# scale set into EKS by using pinned Helm charts and GitHub App credentials.
+# Called by: .github/workflows/reusable-arc.yml for operation=install.
+# Steps:
+# 1. Validate GitHub App credentials and required CLI tools.
+# 2. Create arc-systems, arc-runners, and the application namespace.
+# 3. Install the ARC controller Helm chart.
+# 4. Create a Kubernetes Secret containing the GitHub App credentials.
+# 5. Install the runner scale-set Helm chart connected to this repository.
+# 6. Apply min/max runners and CPU/memory settings from config/<env>.yaml.
+# The temporary private-key file is securely removed when the script exits.
 set -euo pipefail
 config_file="${1:-config/dev.yaml}"
 : "${GH_APP_ID:?GH_APP_ID is required}"

@@ -1,3 +1,8 @@
+# Purpose: Reusable, reviewed Terraform apply/destroy execution for persistent or
+# ephemeral roots.
+# Trigger: workflow_call from bootstrap.yml or eks-lifecycle.yml.
+# Flow: authenticate/verify AWS -> validate config -> generate backend/tfvars ->
+# init/validate -> plan apply or destroy -> apply the saved plan -> summary.
 name: Reusable Terraform
 
 on:

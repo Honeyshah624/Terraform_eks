@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Purpose: Reject scheduled create/destroy jobs that GitHub starts outside the
+# approved IST safety window.
+# Called by: .github/workflows/eks-lifecycle.yml for scheduled events and by
+# tests/integration/static-acceptance.sh for boundary tests.
+# This prevents a severely delayed destroy from deleting an active daytime
+# environment and prevents create from overlapping the overnight destroy window.
 set -euo pipefail
 
 operation="${1:?operation is required}"

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Confirm ARC is operational after Helm installation, rather than
+# treating a successful Helm command as sufficient proof.
+# Called by: .github/workflows/reusable-arc.yml immediately after install-arc.sh.
+# Checks: controller availability, AutoScalingRunnerSet existence, listener pod
+# creation/readiness, and visibility of pods in the runner namespace.
 set -euo pipefail
 config_file="${1:-config/dev.yaml}"
 controller_ns="$(yq -r '.arc.controller_namespace' "$config_file")"

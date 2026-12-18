@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Stop ARC from accepting new work and safely drain active ephemeral
+# runner pods before ARC or EKS is removed.
+# Called by: .github/workflows/reusable-arc.yml during ARC uninstall.
+# Steps: scale the runner set to zero, wait for active jobs, cancel only scoped
+# application workflows after timeout, then remove any runner pods still stuck.
 set -euo pipefail
 config_file="${1:-config/dev.yaml}"
 runner_ns="$(yq -r '.arc.runner_namespace' "$config_file")"

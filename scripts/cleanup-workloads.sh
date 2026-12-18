@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Remove application-owned Kubernetes resources before infrastructure
+# destruction so AWS load balancers and network interfaces do not block the VPC.
+# Called by: .github/workflows/reusable-arc.yml during ARC uninstall.
+# Steps: delete ingresses, LoadBalancer services, Helm releases, and the
+# application namespace; safely succeed when the namespace is already absent.
 set -euo pipefail
 config_file="${1:-config/dev.yaml}"
 namespace="$(yq -r '.application.namespace' "$config_file")"

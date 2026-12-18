@@ -1,3 +1,7 @@
+# Purpose: Prove the GitHub-to-ARC-to-EKS path with a disposable self-hosted job.
+# Trigger: Dispatched by scripts/trigger-application.sh after ARC installation.
+# Flow: run on an ARC runner pod, authenticate to AWS, create a temporary BusyBox
+# deployment in EKS, validate its rollout, and remove it.
 name: ARC Smoke Test
 
 on:

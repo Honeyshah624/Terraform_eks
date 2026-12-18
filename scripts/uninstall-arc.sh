@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Remove ARC in dependency-safe order after runner jobs and application
+# workloads have been drained.
+# Called by: .github/workflows/reusable-arc.yml for operation=uninstall.
+# Steps: uninstall runner scale set, wait for runner pods, uninstall controller,
+# then delete arc-runners and arc-systems namespaces. Missing resources are safe.
 set -euo pipefail
 config_file="${1:-config/dev.yaml}"
 controller_ns="$(yq -r '.arc.controller_namespace' "$config_file")"

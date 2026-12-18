@@ -1,3 +1,8 @@
+# Purpose: Reusable ARC install/uninstall implementation for the lifecycle parent.
+# Trigger: workflow_call from eks-lifecycle.yml.
+# Install: configure EKS access, preserve endpoint CIDRs, install and validate ARC.
+# Uninstall: configure access, drain runners, remove application workloads, and
+# uninstall the runner scale set/controller before Terraform destroys EKS.
 name: Reusable ARC Lifecycle
 
 on:

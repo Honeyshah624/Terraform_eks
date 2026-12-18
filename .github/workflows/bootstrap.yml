@@ -1,3 +1,8 @@
+# Purpose: Create the one-time persistent foundation used by daily lifecycle runs.
+# Trigger: Manual workflow_dispatch only.
+# Flow: optionally create the protected Terraform S3 backend, then apply the
+# persistent root for ECR repositories, lifecycle state/lock, automation IAM,
+# and optional persistent networking. Daily destroy does not remove these.
 name: Bootstrap Persistent Infrastructure
 
 on:

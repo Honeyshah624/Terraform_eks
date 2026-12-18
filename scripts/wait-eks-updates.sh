@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Wait until no EKS control-plane update is in progress before another
+# endpoint or cluster configuration update is attempted.
+# Called by: .github/workflows/reusable-arc.yml before and after updating the
+# public endpoint CIDR allow-list.
+# This prevents EKS ResourceInUseException/HTTP 409 failures.
 set -euo pipefail
 
 cluster_name="${1:?cluster name is required}"

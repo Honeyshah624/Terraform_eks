@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Fail fast when an environment configuration is incomplete or unsafe.
+# Called by: .github/workflows/eks-lifecycle.yml guard and
+# .github/workflows/reusable-terraform.yml before Terraform execution.
+# Checks required fields, schema, ARC scaling, endpoint CIDRs, availability zones,
+# subnet counts, and existing-VPC requirements.
 set -euo pipefail
 
 config_file="${1:-config/dev.yaml}"

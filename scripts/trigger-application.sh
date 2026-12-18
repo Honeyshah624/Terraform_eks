@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Purpose: Dispatch a child GitHub Actions workflow through the GitHub API and
+# keep the parent lifecycle workflow waiting for its final result.
+# Called by: .github/workflows/eks-lifecycle.yml for arc-smoke.yml and
+# retail-application.yml.
+# Steps: send workflow_dispatch, locate the new run, poll it, and propagate any
+# child failure/cancellation back to the parent workflow.
 set -euo pipefail
 repository="${1:?owner/repository required}"
 workflow="${2:?workflow filename required}"

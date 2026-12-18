@@ -1,3 +1,9 @@
+# Purpose: Orchestrate the complete scheduled/manual EKS environment lifecycle.
+# Triggers: UTC cron schedules and manual create/destroy dispatch.
+# Create flow: safety guard/lock -> Terraform apply -> ARC install/validation ->
+# ARC smoke test -> retail application CI/CD -> state ONLINE.
+# Destroy flow: safety guard/lock -> drain jobs -> clean application -> uninstall
+# ARC -> Terraform destroy -> verify AWS cleanup -> state OFFLINE.
 name: EKS Daily Lifecycle
 
 on:

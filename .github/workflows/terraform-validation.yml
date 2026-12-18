@@ -1,3 +1,7 @@
+# Purpose: Validate infrastructure and automation changes without modifying AWS.
+# Triggers: relevant pull requests, pushes to main, and manual dispatch.
+# Checks include workflow linting, configuration/policy tests, shell syntax,
+# Terraform formatting/validation, and repository static acceptance rules.
 name: Validate Infrastructure
 
 on:
