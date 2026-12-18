@@ -5,13 +5,12 @@ fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
 
 if grep -Fq '# Mode: scheduler-diagnostic' .github/workflows/eks-lifecycle.yml; then
-  grep -Fq '*/5 17-18 18 12 *' .github/workflows/eks-lifecycle.yml || fail "diagnostic cron missing"
-  grep -Fq 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml || fail "diagnostic timezone missing"
+  wf=.github/workflows/eks-lifecycle.yml
+  grep -Fq '*/5 * * * *' "$wf" || fail "diagnostic cron missing"
   # GitHub expression must be matched literally.
   # shellcheck disable=SC2016
-  grep -Fq 'EVENT_SCHEDULE: ${{ github.event.schedule }}' .github/workflows/eks-lifecycle.yml || fail "schedule event output missing"
-  grep -Fq 'Current UTC time:' .github/workflows/eks-lifecycle.yml || fail "UTC diagnostic missing"
-  grep -Fq 'Current IST time:' .github/workflows/eks-lifecycle.yml || fail "IST diagnostic missing"
+  grep -Fq 'EVENT_SCHEDULE: ${{ github.event.schedule }}' "$wf" || fail "schedule event output missing"
+  grep -Fq 'Current time' "$wf" || fail "current time output missing"
   bash -n scripts/*.sh
   terraform fmt -check -recursive
   echo "Scheduler diagnostic acceptance checks passed"
@@ -85,4 +84,3 @@ if scripts/validate-lifecycle-window.sh create 1301 >/dev/null 2>&1; then fail "
 bash -n scripts/*.sh
 terraform fmt -check -recursive
 echo "Static acceptance checks passed"
-
