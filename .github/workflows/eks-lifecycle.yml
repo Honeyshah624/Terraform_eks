@@ -1,5 +1,5 @@
 # Purpose: Orchestrate the complete scheduled/manual EKS environment lifecycle.
-# Triggers: UTC cron schedules and manual create/destroy dispatch.
+# Triggers: Asia/Kolkata retry-window schedules and manual create/destroy dispatch.
 # Create flow: safety guard/lock -> Terraform apply -> ARC install/validation ->
 # ARC smoke test -> retail application CI/CD -> state ONLINE.
 # Destroy flow: safety guard/lock -> drain jobs -> clean application -> uninstall
@@ -8,16 +8,14 @@ name: EKS Daily Lifecycle
 
 on:
   schedule:
-    # Resilient weekday schedule: four scheduler opportunities per operation.
+    # Resilient weekday retry windows: one opportunity every five minutes.
     # The state guard makes later attempts successful no-ops after completion.
-    # 02:30/35/40/45 UTC = 08:00/05/10/15 IST.
-    - cron: "30,35,40,45 2 * * 1-5"
-    # 15:30/35/40/45 UTC = 21:00/05/10/15 IST.
-    - cron: "30,35,40,45 15 * * 1-5"
-    # Temporary automatic-create demo for 18 Dec 2026:
-    # 10:05/10:10/10:15/10:20 UTC = 15:35/15:40/15:45/15:50 IST.
-    # Remove this entry and its guard case after the demo.
-    - cron: "5,10,15,20 10 18 12 *"
+    # Create window: weekdays from 08:00 through 08:55 IST.
+    - cron: "*/5 8 * * 1-5"
+      timezone: "Asia/Kolkata"
+    # Destroy window: weekdays from 21:00 through 21:55 IST.
+    - cron: "*/5 21 * * 1-5"
+      timezone: "Asia/Kolkata"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
@@ -72,22 +70,11 @@ jobs:
           config_file="config/$environment.yaml"
           if [[ "$EVENT_NAME" == "schedule" ]]; then
             case "$SCHEDULE" in
-              '30,35,40,45 2 * * 1-5') operation=create ;;
-              '30,35,40,45 15 * * 1-5') operation=destroy ;;
-              '5,10,15,20 10 18 12 *')
-                [[ "$(TZ=Asia/Kolkata date +%F)" == 2026-12-18 ]] || {
-                  echo "Temporary demo schedule has expired" >&2
-                  exit 1
-                }
-                operation=create
-                ;;
+              '*/5 8 * * 1-5') operation=create ;;
+              '*/5 21 * * 1-5') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
-            if [[ "$SCHEDULE" == '5,10,15,20 10 18 12 *' ]]; then
-              echo "Using the date-restricted afternoon window for the automatic-create demo"
-            else
-              scripts/validate-lifecycle-window.sh "$operation"
-            fi
+            scripts/validate-lifecycle-window.sh "$operation"
           else
             operation="$MANUAL_ACTION"
           fi
