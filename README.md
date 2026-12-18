@@ -55,7 +55,7 @@ No AWS apply/destroy has been executed from this workspace. Those operations are
 
 ## Scheduling and cost
 
-GitHub cron is UTC: `30 2 * * 1-5` starts creation at 08:00 IST and `30 15 * * 1-5` starts destruction at 21:00 IST. GitHub may delay schedules. A delayed create is rejected outside 07:30–10:00 IST; a delayed destroy is accepted until 23:59 IST. The schedule marks operation start, not completion.
+GitHub cron is UTC: `50 4 * * 1-5` starts creation at 10:20 IST and `30 15 * * 1-5` starts destruction at 21:00 IST. GitHub may delay schedules. A delayed create is rejected outside 07:30–11:00 IST; a delayed destroy is accepted from 20:30 through 07:29 IST. The schedule marks operation start, not completion.
 
 The POC uses one NAT gateway and zero idle ARC runners. NAT gateway and EKS control-plane charges remain while the ephemeral environment exists. Set `network.persistent: true` to retain networking, or `create_vpc: false` to use an existing VPC. See [architecture.md](docs/architecture.md) and [deployment-flow.md](docs/deployment-flow.md).
 

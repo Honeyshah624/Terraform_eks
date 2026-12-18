@@ -2,7 +2,10 @@ name: EKS Daily Lifecycle
 
 on:
   schedule:
-    - cron: "15 13 * * 1-5"
+    # GitHub cron uses UTC: 04:50 UTC = 10:20 IST.
+    - cron: "50 4 * * 1-5"
+    # 15:30 UTC = 21:00 IST.
+    - cron: "30 15 * * 1-5"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
@@ -56,7 +59,7 @@ jobs:
           config_file="config/$environment.yaml"
           if [[ "$EVENT_NAME" == "schedule" ]]; then
             case "$SCHEDULE" in
-              '30 2 * * 1-5') operation=create ;;
+              '50 4 * * 1-5') operation=create ;;
               '30 15 * * 1-5') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac

@@ -3,7 +3,7 @@ set -euo pipefail
 
 fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
-grep -Fq '30 2 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday create cron missing"
+grep -Fq '50 4 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday create cron missing"
 grep -Fq '30 15 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday destroy cron missing"
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
 grep -Fq 'previous destroy is not confirmed' .github/workflows/eks-lifecycle.yml || fail "scheduled create destroy prerequisite missing"
@@ -50,11 +50,12 @@ jq -e '
 for time in 2030 2359 0000 0413 0729; do
   scripts/validate-lifecycle-window.sh destroy "$time" || fail "destroy window rejected $time IST"
 done
-for time in 0730 0800 1000; do
+for time in 0730 0800 1020 1100; do
   scripts/validate-lifecycle-window.sh create "$time" || fail "create window rejected $time IST"
 done
 if scripts/validate-lifecycle-window.sh destroy 0730 >/dev/null 2>&1; then fail "destroy overlaps create window"; fi
 if scripts/validate-lifecycle-window.sh create 0729 >/dev/null 2>&1; then fail "create overlaps destroy window"; fi
+if scripts/validate-lifecycle-window.sh create 1101 >/dev/null 2>&1; then fail "create exceeds allowed window"; fi
 
 bash -n scripts/*.sh
 terraform fmt -check -recursive
