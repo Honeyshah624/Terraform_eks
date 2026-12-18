@@ -6,10 +6,10 @@ name: Validate Infrastructure
 
 on:
   pull_request:
-    paths: ["terraform/**", ".github/workflows/**", "scripts/**", "config/**", "helm/**"]
+    paths: ["terraform/**", ".github/workflows/**", "scripts/**", "tests/**", "config/**", "helm/**"]
   push:
     branches: [main]
-    paths: ["terraform/**", ".github/workflows/**", "scripts/**", "config/**", "helm/**"]
+    paths: ["terraform/**", ".github/workflows/**", "scripts/**", "tests/**", "config/**", "helm/**"]
   workflow_dispatch:
 
 permissions: { contents: read }
