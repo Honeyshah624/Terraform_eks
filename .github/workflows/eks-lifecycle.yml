@@ -1,12 +1,12 @@
 # Mode: scheduler-diagnostic
-# Purpose: One-time test - does the cron fire at exactly 17:50 IST on 18 Dec?
+# Purpose: One-time test - does the cron fire at 18:37 IST on 18 Dec?
 # No AWS, Terraform, ARC, or app work.
 # Full lifecycle workflow backup: branch backup/eks-lifecycle-before-scheduler-test
 name: EKS Scheduler Time Test
 
 on:
   schedule:
-    - cron: "20 12 18 12 *"   # 18 Dec 12:20 UTC = 17:50 IST (one time)
+    - cron: "7 13 18 12 *"   # 18 Dec 13:07 UTC = 18:37 IST (one time)
 
 permissions:
   contents: read
@@ -25,8 +25,8 @@ jobs:
           echo "Current time : $(date)"
           echo "UTC time     : $(date -u)"
           echo "IST time     : $(TZ=Asia/Kolkata date)"
-          target=$(TZ=Asia/Kolkata date -d "2026-12-18 17:50:00" +%s)
+          target=$(TZ=Asia/Kolkata date -d "2026-12-18 18:37:00" +%s)
           now=$(date +%s)
           diff=$(( now - target ))
-          echo "Scheduled for: 2026-12-18 17:50:00 IST"
+          echo "Scheduled for: 2026-12-18 18:37:00 IST"
           echo "Late by      : $(( diff / 60 )) min $(( diff % 60 )) sec"
