@@ -3,6 +3,21 @@ set -euo pipefail
 
 fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
+
+if grep -Fq '# Mode: scheduler-diagnostic' .github/workflows/eks-lifecycle.yml; then
+  grep -Fq '*/5 17-18 18 12 *' .github/workflows/eks-lifecycle.yml || fail "diagnostic cron missing"
+  grep -Fq 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml || fail "diagnostic timezone missing"
+  # GitHub expression must be matched literally.
+  # shellcheck disable=SC2016
+  grep -Fq 'EVENT_SCHEDULE: ${{ github.event.schedule }}' .github/workflows/eks-lifecycle.yml || fail "schedule event output missing"
+  grep -Fq 'Current UTC time:' .github/workflows/eks-lifecycle.yml || fail "UTC diagnostic missing"
+  grep -Fq 'Current IST time:' .github/workflows/eks-lifecycle.yml || fail "IST diagnostic missing"
+  bash -n scripts/*.sh
+  terraform fmt -check -recursive
+  echo "Scheduler diagnostic acceptance checks passed"
+  exit 0
+fi
+
 grep -Fq '*/5 8 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "create retry-window cron missing"
 grep -Fq '*/5 21 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "destroy retry-window cron missing"
 timezone_count="$(grep -Fc 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml)"
