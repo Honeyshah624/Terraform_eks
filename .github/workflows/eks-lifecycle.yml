@@ -16,8 +16,11 @@ on:
     # Destroy window: weekdays from 21:00 through 21:55 IST.
     - cron: "*/5 21 * * 1-5"
       timezone: "Asia/Kolkata"
-    # Temporary automatic-create demo for 18 Dec 2026, 17:30-18:15 IST.
-    # Remove both entries and their guard case after the demo.
+    # Temporary automatic-create demo for 18 Dec 2026, 17:00-18:15 IST.
+    # The 17:30-18:15 entries remain the propagation-safe backup window.
+    # Remove all three entries and their guard case after the demo.
+    - cron: "0-25/5 17 18 12 *"
+      timezone: "Asia/Kolkata"
     - cron: "30-55/5 17 18 12 *"
       timezone: "Asia/Kolkata"
     - cron: "0-15/5 18 18 12 *"
@@ -79,7 +82,7 @@ jobs:
             case "$SCHEDULE" in
               '*/5 8 * * 1-5') operation=create ;;
               '*/5 21 * * 1-5') operation=destroy ;;
-              '30-55/5 17 18 12 *'|'0-15/5 18 18 12 *')
+              '0-25/5 17 18 12 *'|'30-55/5 17 18 12 *'|'0-15/5 18 18 12 *')
                 [[ "$(TZ=Asia/Kolkata date +%F)" == 2026-12-18 ]] || {
                   echo "Temporary demo schedule has expired" >&2
                   exit 1
