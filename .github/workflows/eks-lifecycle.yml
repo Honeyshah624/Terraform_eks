@@ -2,10 +2,11 @@ name: EKS Daily Lifecycle
 
 on:
   schedule:
-    # GitHub cron uses UTC: 04:50 UTC = 10:20 IST.
-    - cron: "50 4 * * 1-5"
+    # Temporary one-day schedule for 18 Dec 2026.
+    # GitHub cron uses UTC: 05:00 UTC = 10:30 IST.
+    - cron: "0 5 18 12 *"
     # 15:30 UTC = 21:00 IST.
-    - cron: "30 15 * * 1-5"
+    - cron: "30 15 18 12 *"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
@@ -44,6 +45,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           MANUAL_ACTION: ${{ inputs.action }}
           MANUAL_ENVIRONMENT: ${{ inputs.environment }}
+          SCHEDULE_DATE_IST: "2026-12-18"
         run: |
           set -euo pipefail
           lock_acquired=false
@@ -58,9 +60,13 @@ jobs:
           environment="${MANUAL_ENVIRONMENT:-dev}"
           config_file="config/$environment.yaml"
           if [[ "$EVENT_NAME" == "schedule" ]]; then
+            [[ "$(TZ=Asia/Kolkata date +%F)" == "$SCHEDULE_DATE_IST" ]] || {
+              echo "Scheduled lifecycle is enabled only for $SCHEDULE_DATE_IST IST" >&2
+              exit 1
+            }
             case "$SCHEDULE" in
-              '50 4 * * 1-5') operation=create ;;
-              '30 15 * * 1-5') operation=destroy ;;
+              '0 5 18 12 *') operation=create ;;
+              '30 15 18 12 *') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
             scripts/validate-lifecycle-window.sh "$operation"

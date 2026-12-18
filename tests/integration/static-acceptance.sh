@@ -3,8 +3,9 @@ set -euo pipefail
 
 fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
-grep -Fq '50 4 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday create cron missing"
-grep -Fq '30 15 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "weekday destroy cron missing"
+grep -Fq '0 5 18 12 *' .github/workflows/eks-lifecycle.yml || fail "one-day create cron missing"
+grep -Fq '30 15 18 12 *' .github/workflows/eks-lifecycle.yml || fail "one-day destroy cron missing"
+grep -Fq 'SCHEDULE_DATE_IST: "2026-12-18"' .github/workflows/eks-lifecycle.yml || fail "one-day date guard missing"
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
 grep -Fq 'previous destroy is not confirmed' .github/workflows/eks-lifecycle.yml || fail "scheduled create destroy prerequisite missing"
 grep -Fq 'use_lockfile=true' .github/workflows/reusable-terraform.yml || fail "native S3 lockfile missing"
