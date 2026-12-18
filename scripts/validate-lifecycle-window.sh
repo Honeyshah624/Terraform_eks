@@ -20,8 +20,8 @@ minutes=$((10#$hour * 60 + 10#$minute))
 case "$operation" in
   create)
     # The create window starts only after the overnight destroy window closes.
-    (( minutes >= 450 && minutes <= 660 )) || {
-      echo "Delayed create rejected outside 07:30-11:00 IST" >&2
+    (( minutes >= 450 && minutes <= 690 )) || {
+      echo "Delayed create rejected outside 07:30-11:30 IST" >&2
       exit 1
     }
     ;;
