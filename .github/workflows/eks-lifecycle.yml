@@ -14,6 +14,10 @@ on:
     - cron: "30,35,40,45 2 * * 1-5"
     # 15:30/35/40/45 UTC = 21:00/05/10/15 IST.
     - cron: "30,35,40,45 15 * * 1-5"
+    # Temporary automatic-create demo for 18 Dec 2026:
+    # 10:05/10:10/10:15/10:20 UTC = 15:35/15:40/15:45/15:50 IST.
+    # Remove this entry and its guard case after the demo.
+    - cron: "5,10,15,20 10 18 12 *"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
@@ -70,9 +74,20 @@ jobs:
             case "$SCHEDULE" in
               '30,35,40,45 2 * * 1-5') operation=create ;;
               '30,35,40,45 15 * * 1-5') operation=destroy ;;
+              '5,10,15,20 10 18 12 *')
+                [[ "$(TZ=Asia/Kolkata date +%F)" == 2026-12-18 ]] || {
+                  echo "Temporary demo schedule has expired" >&2
+                  exit 1
+                }
+                operation=create
+                ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
-            scripts/validate-lifecycle-window.sh "$operation"
+            if [[ "$SCHEDULE" == '5,10,15,20 10 18 12 *' ]]; then
+              echo "Using the date-restricted afternoon window for the automatic-create demo"
+            else
+              scripts/validate-lifecycle-window.sh "$operation"
+            fi
           else
             operation="$MANUAL_ACTION"
           fi
