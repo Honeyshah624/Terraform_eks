@@ -3,11 +3,17 @@ set -euo pipefail
 
 fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
-grep -Fq '45 6 18 12 *' .github/workflows/eks-lifecycle.yml || fail "one-day create cron missing"
-grep -Fq '30 15 18 12 *' .github/workflows/eks-lifecycle.yml || fail "one-day destroy cron missing"
-grep -Fq 'SCHEDULE_DATE_IST: "2026-12-18"' .github/workflows/eks-lifecycle.yml || fail "one-day date guard missing"
+grep -Fq '30,35,40,45 2 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "resilient create cron missing"
+grep -Fq '30,35,40,45 15 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "resilient destroy cron missing"
+if grep -Fq 'SCHEDULE_DATE_IST' .github/workflows/eks-lifecycle.yml; then fail "temporary one-day date guard remains"; fi
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
 grep -Fq 'previous destroy is not confirmed' .github/workflows/eks-lifecycle.yml || fail "scheduled create destroy prerequisite missing"
+grep -Fq 'Scheduled create skipped: environment is already ONLINE' .github/workflows/eks-lifecycle.yml || fail "idempotent create skip missing"
+grep -Fq 'Scheduled destroy skipped: environment is already OFFLINE' .github/workflows/eks-lifecycle.yml || fail "idempotent destroy skip missing"
+# GitHub expression must be matched literally.
+# shellcheck disable=SC2016
+grep -Fq 'execute: ${{ steps.guard.outputs.execute }}' .github/workflows/eks-lifecycle.yml || fail "guard execute output missing"
+grep -Fq "needs.guard.outputs.execute == 'true'" .github/workflows/eks-lifecycle.yml || fail "lifecycle jobs are not execution-gated"
 grep -Fq 'use_lockfile=true' .github/workflows/reusable-terraform.yml || fail "native S3 lockfile missing"
 grep -Fq 'bootstrap_self_managed_addons = false' terraform/modules/eks/main.tf || fail "EKS Auto Mode addon setting missing"
 grep -Fq 'compute_config' terraform/modules/eks/main.tf || fail "Auto Mode compute missing"

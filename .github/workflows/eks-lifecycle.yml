@@ -8,11 +8,12 @@ name: EKS Daily Lifecycle
 
 on:
   schedule:
-    # Temporary one-day schedule for 18 Dec 2026.
-    # GitHub cron uses UTC: 06:45 UTC = 12:15 IST.
-    - cron: "45 6 18 12 *"
-    # 15:30 UTC = 21:00 IST.
-    - cron: "30 15 18 12 *"
+    # Resilient weekday schedule: four scheduler opportunities per operation.
+    # The state guard makes later attempts successful no-ops after completion.
+    # 02:30/35/40/45 UTC = 08:00/05/10/15 IST.
+    - cron: "30,35,40,45 2 * * 1-5"
+    # 15:30/35/40/45 UTC = 21:00/05/10/15 IST.
+    - cron: "30,35,40,45 15 * * 1-5"
   workflow_dispatch:
     inputs:
       action: { description: Infrastructure operation, required: true, type: choice, options: [create, destroy] }
@@ -31,6 +32,7 @@ jobs:
     environment: ${{ inputs.environment || 'dev' }}
     outputs:
       operation: ${{ steps.guard.outputs.operation }}
+      execute: ${{ steps.guard.outputs.execute }}
       environment: ${{ steps.guard.outputs.environment }}
       config_file: ${{ steps.guard.outputs.config_file }}
       runner_cidr: ${{ steps.guard.outputs.runner_cidr }}
@@ -51,7 +53,6 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           MANUAL_ACTION: ${{ inputs.action }}
           MANUAL_ENVIRONMENT: ${{ inputs.environment }}
-          SCHEDULE_DATE_IST: "2026-12-18"
         run: |
           set -euo pipefail
           lock_acquired=false
@@ -66,13 +67,9 @@ jobs:
           environment="${MANUAL_ENVIRONMENT:-dev}"
           config_file="config/$environment.yaml"
           if [[ "$EVENT_NAME" == "schedule" ]]; then
-            [[ "$(TZ=Asia/Kolkata date +%F)" == "$SCHEDULE_DATE_IST" ]] || {
-              echo "Scheduled lifecycle is enabled only for $SCHEDULE_DATE_IST IST" >&2
-              exit 1
-            }
             case "$SCHEDULE" in
-              '45 6 18 12 *') operation=create ;;
-              '30 15 18 12 *') operation=destroy ;;
+              '30,35,40,45 2 * * 1-5') operation=create ;;
+              '30,35,40,45 15 * * 1-5') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
             scripts/validate-lifecycle-window.sh "$operation"
@@ -82,18 +79,44 @@ jobs:
           scripts/validate-config.sh "$config_file"
           account="$(aws sts get-caller-identity --query Account --output text)"
           [[ "$account" == "${{ vars.AWS_ACCOUNT_ID }}" ]] || { echo "AWS account mismatch" >&2; exit 1; }
-          runner_ip="$(curl --fail --silent --show-error --max-time 15 https://checkip.amazonaws.com | tr -d '[:space:]')"
-          [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
-          owner="github-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           project="$(yq -r '.project_name' "$config_file")"
           state_parameter="/$project-$environment/lifecycle/state"
-          if [[ "$EVENT_NAME" == "schedule" && "$operation" == "create" ]]; then
-            previous_state="$(aws ssm get-parameter --name "$state_parameter" --query 'Parameter.Value' --output text 2>/dev/null || true)"
+          previous_state="$(aws ssm get-parameter --name "$state_parameter" --query 'Parameter.Value' --output text 2>/dev/null || true)"
+          if [[ "$EVENT_NAME" == "schedule" && "$operation" == create ]]; then
+            if [[ "$previous_state" == ONLINE ]]; then
+              echo "Scheduled create skipped: environment is already ONLINE"
+              {
+                echo "operation=$operation"
+                echo "execute=false"
+                echo "environment=$environment"
+                echo "config_file=$config_file"
+                echo "runner_cidr="
+                echo "lock_owner="
+              } >> "$GITHUB_OUTPUT"
+              trap - EXIT
+              exit 0
+            fi
             [[ "$previous_state" == OFFLINE ]] || {
               echo "Scheduled create blocked: previous destroy is not confirmed (lifecycle state: ${previous_state:-MISSING})" >&2
               exit 1
             }
           fi
+          if [[ "$EVENT_NAME" == "schedule" && "$operation" == destroy && "$previous_state" == OFFLINE ]]; then
+            echo "Scheduled destroy skipped: environment is already OFFLINE"
+            {
+              echo "operation=$operation"
+              echo "execute=false"
+              echo "environment=$environment"
+              echo "config_file=$config_file"
+              echo "runner_cidr="
+              echo "lock_owner="
+            } >> "$GITHUB_OUTPUT"
+            trap - EXIT
+            exit 0
+          fi
+          runner_ip="$(curl --fail --silent --show-error --max-time 15 https://checkip.amazonaws.com | tr -d '[:space:]')"
+          [[ "$runner_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid runner public IP" >&2; exit 1; }
+          owner="github-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           scripts/lifecycle-lock.sh acquire "$environment" "$project-$environment-lifecycle-lock" "$owner" 10800
           lock_acquired=true
           if [[ "$operation" == create ]]; then
@@ -103,6 +126,7 @@ jobs:
           fi
           {
             echo "operation=$operation"
+            echo "execute=true"
             echo "environment=$environment"
             echo "config_file=$config_file"
             echo "runner_cidr=$runner_ip/32"
@@ -112,7 +136,7 @@ jobs:
 
   terraform_create:
     needs: guard
-    if: needs.guard.outputs.operation == 'create'
+    if: needs.guard.outputs.execute == 'true' && needs.guard.outputs.operation == 'create'
     uses: ./.github/workflows/reusable-terraform.yml
     with:
       operation: apply
@@ -124,7 +148,7 @@ jobs:
 
   arc_create:
     needs: [guard, terraform_create]
-    if: needs.guard.outputs.operation == 'create'
+    if: needs.guard.outputs.execute == 'true' && needs.guard.outputs.operation == 'create'
     uses: ./.github/workflows/reusable-arc.yml
     with:
       operation: install
@@ -134,7 +158,7 @@ jobs:
 
   deploy_application:
     needs: [guard, arc_create]
-    if: needs.guard.outputs.operation == 'create'
+    if: needs.guard.outputs.execute == 'true' && needs.guard.outputs.operation == 'create'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     environment: ${{ needs.guard.outputs.environment }}
@@ -160,7 +184,7 @@ jobs:
 
   arc_destroy:
     needs: guard
-    if: needs.guard.outputs.operation == 'destroy'
+    if: needs.guard.outputs.execute == 'true' && needs.guard.outputs.operation == 'destroy'
     uses: ./.github/workflows/reusable-arc.yml
     with:
       operation: uninstall
@@ -170,7 +194,7 @@ jobs:
 
   terraform_destroy:
     needs: [guard, arc_destroy]
-    if: always() && needs.guard.outputs.operation == 'destroy' && (needs.arc_destroy.result == 'success' || needs.arc_destroy.result == 'skipped')
+    if: always() && needs.guard.outputs.execute == 'true' && needs.guard.outputs.operation == 'destroy' && (needs.arc_destroy.result == 'success' || needs.arc_destroy.result == 'skipped')
     uses: ./.github/workflows/reusable-terraform.yml
     with:
       operation: destroy
@@ -182,7 +206,7 @@ jobs:
 
   finalize:
     needs: [guard, terraform_create, arc_create, deploy_application, arc_destroy, terraform_destroy]
-    if: always() && needs.guard.result == 'success'
+    if: always() && needs.guard.result == 'success' && needs.guard.outputs.execute == 'true'
     runs-on: ubuntu-24.04
     environment: ${{ needs.guard.outputs.environment }}
     steps:

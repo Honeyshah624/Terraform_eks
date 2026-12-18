@@ -7,7 +7,7 @@ This repository provisions a cost-conscious Amazon EKS Auto Mode environment at 
 - Independent S3 states for persistent and ephemeral resources, using Terraform native S3 lockfiles.
 - Persistent encrypted ECR repositories, lifecycle-state SSM parameter, atomic DynamoDB lease table, attachable automation IAM policies, and optional persistent VPC.
 - Ephemeral VPC/NAT (or persistent/existing networking), EKS cluster/node IAM, API access entries, security group, and EKS Auto Mode compute/storage/load balancing.
-- Weekday schedules, guarded delayed runs, manual lifecycle dispatch, environment concurrency, account validation, plan/apply workflow reuse, and post-run summaries.
+- Resilient weekday schedules with four retry opportunities, idempotent state guards, guarded delayed runs, manual lifecycle dispatch, environment concurrency, account validation, plan/apply workflow reuse, and post-run summaries.
 - Official ARC controller and runner-scale-set charts using a GitHub App. The POC defaults to zero idle runners and Docker-in-Docker mode.
 - Local ARC smoke and five-service test/build/push/deploy/smoke workflows that consume the official `aws-containers/retail-store-sample-app` repository at an immutable commit.
 - Ordered runner drain, workload/LB/PVC cleanup, ARC uninstall, Terraform destroy, and ownership-scoped verification helpers.
@@ -55,7 +55,7 @@ No AWS apply/destroy has been executed from this workspace. Those operations are
 
 ## Scheduling and cost
 
-The current temporary schedule is restricted by an exact-date guard to 18 December 2026. GitHub cron is UTC: `45 6 18 12 *` schedules creation at 12:15 IST and `30 15 18 12 *` schedules destruction at 21:00 IST. GitHub may delay schedules. A delayed create is rejected outside 07:30–13:00 IST; a delayed destroy is accepted from 20:30 through 07:29 IST. The schedule marks operation start, not completion.
+The resilient weekday schedule provides four GitHub scheduler opportunities for each operation. Creation is attempted at 08:00, 08:05, 08:10, and 08:15 IST (`30,35,40,45 2 * * 1-5` UTC); destruction is attempted at 21:00, 21:05, 21:10, and 21:15 IST (`30,35,40,45 15 * * 1-5` UTC). After the first successful operation, the lifecycle-state guard turns later attempts into successful no-ops: create skips when the environment is already `ONLINE`, and destroy skips when it is already `OFFLINE`. The DynamoDB lease and GitHub concurrency group continue to prevent overlapping mutations. GitHub may still delay or drop an individual schedule event. A delayed create is rejected outside 07:30–13:00 IST; a delayed destroy is accepted from 20:30 through 07:29 IST. A schedule marks operation start, not completion.
 
 The POC uses one NAT gateway and zero idle ARC runners. NAT gateway and EKS control-plane charges remain while the ephemeral environment exists. Set `network.persistent: true` to retain networking, or `create_vpc: false` to use an existing VPC. See [architecture.md](docs/architecture.md) and [deployment-flow.md](docs/deployment-flow.md).
 
