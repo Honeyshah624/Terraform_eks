@@ -3,8 +3,8 @@ name: EKS Daily Lifecycle
 on:
   schedule:
     # Temporary one-day schedule for 18 Dec 2026.
-    # GitHub cron uses UTC: 05:00 UTC = 10:30 IST.
-    - cron: "0 5 18 12 *"
+    # GitHub cron uses UTC: 05:05 UTC = 10:35 IST.
+    - cron: "5 5 18 12 *"
     # 15:30 UTC = 21:00 IST.
     - cron: "30 15 18 12 *"
   workflow_dispatch:
@@ -65,7 +65,7 @@ jobs:
               exit 1
             }
             case "$SCHEDULE" in
-              '0 5 18 12 *') operation=create ;;
+              '5 5 18 12 *') operation=create ;;
               '30 15 18 12 *') operation=destroy ;;
               *) echo "Unknown schedule" >&2; exit 2 ;;
             esac
