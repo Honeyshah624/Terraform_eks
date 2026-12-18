@@ -6,8 +6,7 @@ command -v yq >/dev/null || fail "yq v4 is required"
 
 if grep -Fq '# Mode: scheduler-diagnostic' .github/workflows/eks-lifecycle.yml; then
   wf=.github/workflows/eks-lifecycle.yml
-  grep -Fq '*/5 * * * *' "$wf" || fail "diagnostic cron missing"
-  # GitHub expression must be matched literally.
+  grep -Fq '20 12 18 12 *' "$wf" || fail "diagnostic cron missing"  # GitHub expression must be matched literally.
   # shellcheck disable=SC2016
   grep -Fq 'EVENT_SCHEDULE: ${{ github.event.schedule }}' "$wf" || fail "schedule event output missing"
   grep -Fq 'Current time' "$wf" || fail "current time output missing"
