@@ -5,7 +5,7 @@ fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
 grep -Fq '*/5 8 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "create retry-window cron missing"
 grep -Fq '*/5 21 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "destroy retry-window cron missing"
-[[ "$(grep -Fc 'timezone: \"Asia/Kolkata\"' .github/workflows/eks-lifecycle.yml)" == 2 ]] || fail "IST schedule timezone missing"
+[[ "$(grep -Fc 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml)" == 2 ]] || fail "IST schedule timezone missing"
 if grep -Fq '5,10,15,20 10 18 12' .github/workflows/eks-lifecycle.yml; then fail "temporary demo cron remains"; fi
 if grep -Fq 'SCHEDULE_DATE_IST' .github/workflows/eks-lifecycle.yml; then fail "temporary one-day date guard remains"; fi
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
