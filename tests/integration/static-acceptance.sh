@@ -3,23 +3,9 @@ set -euo pipefail
 
 fail() { echo "Acceptance check failed: $*" >&2; exit 1; }
 command -v yq >/dev/null || fail "yq v4 is required"
-
-if grep -Fq '# Mode: scheduler-diagnostic' .github/workflows/eks-lifecycle.yml; then
-  wf=.github/workflows/eks-lifecycle.yml
-  grep -Fq '7 13 18 12 *' "$wf" || fail "diagnostic cron missing"  # GitHub expression must be matched literally.
-  # shellcheck disable=SC2016
-  grep -Fq 'EVENT_SCHEDULE: ${{ github.event.schedule }}' "$wf" || fail "schedule event output missing"
-  grep -Fq 'Current time' "$wf" || fail "current time output missing"
-  bash -n scripts/*.sh
-  terraform fmt -check -recursive
-  echo "Scheduler diagnostic acceptance checks passed"
-  exit 0
-fi
-
 grep -Fq '*/5 8 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "create retry-window cron missing"
 grep -Fq '*/5 21 * * 1-5' .github/workflows/eks-lifecycle.yml || fail "destroy retry-window cron missing"
-timezone_count="$(grep -Fc 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml)"
-(( timezone_count >= 2 )) || fail "IST schedule timezone missing"
+[[ "$(grep -Fc 'timezone: "Asia/Kolkata"' .github/workflows/eks-lifecycle.yml)" == 2 ]] || fail "IST schedule timezone missing"
 if grep -Fq '5,10,15,20 10 18 12' .github/workflows/eks-lifecycle.yml; then fail "temporary demo cron remains"; fi
 if grep -Fq 'SCHEDULE_DATE_IST' .github/workflows/eks-lifecycle.yml; then fail "temporary one-day date guard remains"; fi
 grep -Fq 'workflow_dispatch:' .github/workflows/eks-lifecycle.yml || fail "manual lifecycle dispatch missing"
